@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { isAdmin } from "@/lib/admin";
 
 const ALLOWED: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -9,8 +10,11 @@ const ALLOWED: Record<string, string> = {
 const MAX_SIZE = 5 * 1024 * 1024; // 5 MB
 
 export async function POST(req: Request) {
-  // TODO: cek session admin di sini
+  if (!(await isAdmin())) {
+    return NextResponse.json({ message: "Tidak diizinkan" }, { status: 403 });
+  }
   const form = await req.formData();
+  // ...sisanya tidak berubah
   const files = form.getAll("files").filter((f): f is File => f instanceof File);
 
   if (files.length === 0) {

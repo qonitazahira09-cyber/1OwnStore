@@ -1,6 +1,7 @@
 // lib/produk.ts -- tipe + mapper DB (snake_case) <-> app (camelCase)
 
 export type StockStatus = "Tersedia" | "Stok Menipis" | "Habis";
+export type ProductType = "satuan" | "paket";
 export interface Variant { name: string; icon: string }
 export interface Size { label: string; price: number }
 export interface Accordion { title: string; content: string; tags?: string[] }
@@ -23,6 +24,11 @@ export interface Product {
   priceOld?: number;
   discount?: string;
   badgeTagline?: string;
+  tipe?: ProductType;
+  penerima?: string;
+    berat?: number;
+    aktif?: boolean;
+    isBestSeller?: boolean;
 }
 
 /* ---------- DB row -> Product ---------- */
@@ -33,8 +39,8 @@ export function rowToProduct(r: any): Product {
     name: r.name,
     sku: r.sku,
     category: r.category,
-    price: r.price,
-    stock: r.stock,
+    price: Number(r.price) || 0,
+    stock: Number(r.stock) || 0,
     unit: r.unit,
     status: r.status,
     images: r.images ?? [],
@@ -42,9 +48,14 @@ export function rowToProduct(r: any): Product {
     variants: r.variants ?? [],
     sizes: r.sizes ?? [],
     accordions: r.accordions ?? [],
-    priceOld: r.price_old ?? undefined,
+    priceOld: r.price_old != null ? Number(r.price_old) : undefined,
     discount: r.discount ?? undefined,
     badgeTagline: r.badge_tagline ?? undefined,
+    tipe: r.tipe === "paket" ? "paket" : "satuan",
+    penerima: r.penerima ?? undefined,
+        berat: r.berat ?? 250,
+    aktif: r.aktif !== false,
+    isBestSeller: r.is_best_seller === true,   
   };
 }
 
@@ -59,6 +70,7 @@ export function bodyToRow(b: any) {
     discount: b.discount || null,
     badge_tagline: b.badgeTagline || null,
     stock: Number(b.stock) || 0,
+        berat: Math.max(1, Math.round(Number(b.berat)) || 250),
     unit: b.unit || "pcs",
     status: b.status || "Tersedia",
     thumbnail: b.thumbnail || null,
@@ -69,6 +81,7 @@ export function bodyToRow(b: any) {
     accordions: Array.isArray(b.accordions)
       ? b.accordions.filter((a: Accordion) => a.title?.trim() && a.content?.trim())
       : [],
+      is_best_seller: b.isBestSeller === true,
   };
 }
 
@@ -80,12 +93,14 @@ export interface ReviewItem {
   time: string; variant: string; text: string; helpful: number;
 }
 export interface RelatedProductItem {
-  id: string; tag: string; name: string; desc: string; price: string; image: string;
+  id: string; tag: string; name: string; desc: string; price: string; image: string; stock: number;
 }
 export interface RatingBreakdown { star: number; percent: number }
 
 export interface ProductDetailData {
   id: string;
+  stock: number;
+  tipe: ProductType;
   title: string;
   rating: string;
   reviewsCount: string;
@@ -94,6 +109,7 @@ export interface ProductDetailData {
   priceOld: string;
   discount: string;
   badgeTagline?: string;
+  penerima?: string;
   images: string[];
   variants: VariantItem[];
   sizes: Size[];
@@ -141,6 +157,8 @@ export function toDetailData(p: Product, related: Product[]): ProductDetailData 
 
   return {
     id: p.id,
+    stock: p.stock,
+    tipe: p.tipe ?? "satuan",
     title: p.name,
     rating: "4.9",
     reviewsCount: "1.248",
@@ -149,6 +167,7 @@ export function toDetailData(p: Product, related: Product[]): ProductDetailData 
     priceOld: p.priceOld ? rupiah(p.priceOld) : "",
     discount: p.discount || "",
     badgeTagline: p.badgeTagline,
+    penerima: p.penerima,
     images,
     variants: p.variants.map((v, i) => ({
       id: String(i), name: v.name, label: v.name, desc: "", icon: v.icon,
@@ -169,6 +188,7 @@ export function toDetailData(p: Product, related: Product[]): ProductDetailData 
       desc: r.unit ? `Per ${r.unit}` : "",
       price: rupiah(r.price),
       image: r.thumbnail || r.images[0] || "/foto/mix.jpg",
+      stock: r.stock,
     })),
   };
 }

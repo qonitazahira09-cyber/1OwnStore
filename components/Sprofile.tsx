@@ -2,50 +2,64 @@
 
 import { useState, useEffect } from "react";
 import { Link } from "@/i18n/routing";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import styles from "./Sprofile.module.css";
 import { signOut } from "next-auth/react";
 
-// ==== Ganti href di sini sesuai nama folder route kamu ====
+// Badge diisi dari database lewat key "aktif" / "tagihan"
 const menuItems = [
-  { icon: "🚚", label: "Lacak Pesanan", href: "/profile/lacak", badge: "1 aktif" },
-  { icon: "🧾", label: "Status Pembayaran", href: "/profile/statusPembayaran", badge: "1 tagihan" },
-  { icon: "👤", label: "Biodata Diri", href: "/profile/biodataProfile" },
-  { icon: "🧺", label: "Riwayat Belanja", href: "/profile/riwayatProfile" },
-  { icon: "⚙️", label: "Pengaturan & Keamanan", href: "/profile/pengaturanProfile" },
+  { icon: "", label: "Pesanan", href: "/profile/pesanan" },
+  { icon: "", label: "Biodata Diri", href: "/profile/biodataProfile" },
+  { icon: "", label: "Pengaturan & Keamanan", href: "/profile/pengaturanProfile" },
 ];
 
 type UserData = {
   nama: string;
   email: string;
-  activeOrders?: number;
-  poinApel?: number;
 };
+
+type Ringkas = { aktif: number; tagihan: number };
 
 export default function Sprofile() {
   const pathname = usePathname();
-  const router = useRouter();
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  // ==== Data user asli, diambil dari API ====
   const [user, setUser] = useState<UserData | null>(null);
+  const [ringkas, setRingkas] = useState<Ringkas>({ aktif: 0, tagihan: 0 });
 
   useEffect(() => {
     fetch("/api/user/me")
       .then((res) => res.json())
       .then((data) => {
-        // Antisipasi jika API mengirim 'nama' atau 'name' dari Google
         const userName = data.nama || data.name;
-        if (userName) {
-          setUser({
-            ...data,
-            nama: userName, // Seragamkan ke 'nama'
-          });
-        }
+        if (userName) setUser({ ...data, nama: userName });
       })
       .catch(() => setUser(null));
   }, []);
+
+  // Angka badge dari database; dimuat ulang saat pindah halaman, tiap 30 detik,
+  // dan saat ada pembayaran/pembatalan (event cart-updated)
+  useEffect(() => {
+    async function muatRingkas() {
+      try {
+        const res = await fetch("/api/pesanan/ringkas", { cache: "no-store" });
+        if (!res.ok) return;
+        const json = await res.json();
+        setRingkas({ aktif: json.aktif ?? 0, tagihan: json.tagihan ?? 0 });
+      } catch {
+        /* badge dibiarkan seperti sebelumnya */
+      }
+    }
+
+    muatRingkas();
+    const t = setInterval(muatRingkas, 30000);
+    window.addEventListener("cart-updated", muatRingkas);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("cart-updated", muatRingkas);
+    };
+  }, [pathname]);
 
   const initials = user
     ? user.nama
@@ -57,21 +71,16 @@ export default function Sprofile() {
     : "";
 
   async function handleLogout() {
-  setLoggingOut(true);
-  try {
-    // 1. Hapus cookie login manual
-    await fetch("/api/auth/logout", { method: "POST" });
-
-    // 2. Hapus cookie NextAuth (Google)
-    await signOut({ redirect: false });
-
-    // 3. Pindah halaman + reload penuh supaya state lama hilang
-    window.location.href = "/id/masuk";
-  } catch (err) {
-    console.error(err);
-    setLoggingOut(false);
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      await signOut({ redirect: false });
+      window.location.href = "/id/masuk";
+    } catch (err) {
+      console.error(err);
+      setLoggingOut(false);
+    }
   }
-}
 
   return (
     <>
@@ -87,7 +96,16 @@ export default function Sprofile() {
 
         <nav className={styles.menu}>
           {menuItems.map((item) => {
-            const active = pathname === item.href;
+            const active = pathname.endsWith(item.href);
+            const badge =
+              item.href === "/profile/pesanan"
+                ? ringkas.tagihan > 0
+                  ? `${ringkas.tagihan} tagihan`
+                  : ringkas.aktif > 0
+                  ? `${ringkas.aktif} aktif`
+                  : ""
+                : "";
+
             return (
               <Link
                 key={item.href}
@@ -98,32 +116,28 @@ export default function Sprofile() {
                   <span>{item.icon}</span>
                   <span>{item.label}</span>
                 </span>
-                {item.badge && (
-                  <span
-                    className={`${styles.menuBadge} ${
-                      active ? styles.menuBadgeActive : ""
-                    }`}
-                  >
-                    {item.badge}
+                {badge && (
+                  <span className={`${styles.menuBadge} ${active ? styles.menuBadgeActive : ""}`}>
+                    {badge}
                   </span>
                 )}
               </Link>
             );
           })}
-
-          <button
-            className={`${styles.menuItem} ${styles.menuItemDanger} ${
-              showLogoutModal ? styles.menuItemDangerActive : ""
-            }`}
-            onClick={() => setShowLogoutModal(true)}
-          >
-            <span className={styles.menuLeft}>
-              <span>↪</span>
-              <span>Keluar Akun</span>
-            </span>
-            {showLogoutModal && <span className={styles.dangerDot} />}
-          </button>
         </nav>
+
+        <button
+          className={`${styles.menuItem} ${styles.menuItemDanger} ${
+            showLogoutModal ? styles.menuItemDangerActive : ""
+          }`}
+          onClick={() => setShowLogoutModal(true)}
+        >
+          <span className={styles.menuLeft}>
+            <span>↪</span>
+            <span>Keluar Akun</span>
+          </span>
+          {showLogoutModal && <span className={styles.dangerDot} />}
+        </button>
 
         <div className={styles.helpBox}>
           <p className={styles.helpTitle}>Butuh Bantuan Akun?</p>
@@ -139,21 +153,24 @@ export default function Sprofile() {
           <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
             <span className={styles.modalIcon}>↪</span>
 
-            <h2 className={styles.modalTitle}>
-              Yakin Ingin Keluar dari Akun Malang Fresh?
-            </h2>
+            <h2 className={styles.modalTitle}>Yakin Ingin Keluar dari Akun Malang Fresh?</h2>
 
             <p className={styles.modalDesc}>
-              Kamu masih memiliki{" "}
-              <span className={styles.highlightOrange}>
-                {user?.activeOrders ?? 0} pesanan aktif
-              </span>{" "}
-              yang sedang dikirim dan{" "}
-              <span className={styles.highlightBrown}>
-                {user?.poinApel ?? 0} Poin Apel
-              </span>{" "}
-              yang belum ditukarkan. Pastikan kamu mengingat email dan kata sandi
-              saat ingin masuk kembali.
+              {ringkas.aktif > 0 && (
+                <>
+                  Kamu masih memiliki{" "}
+                  <span className={styles.highlightOrange}>{ringkas.aktif} pesanan aktif</span>{" "}
+                  yang sedang diproses.{" "}
+                </>
+              )}
+              {ringkas.tagihan > 0 && (
+                <>
+                  Ada juga{" "}
+                  <span className={styles.highlightBrown}>{ringkas.tagihan} tagihan</span> yang
+                  belum dibayar.{" "}
+                </>
+              )}
+              Pastikan kamu mengingat email dan kata sandi saat ingin masuk kembali.
             </p>
 
             <div className={styles.userBox}>
@@ -162,7 +179,6 @@ export default function Sprofile() {
                 <p className={styles.userName}>{user?.nama}</p>
                 <p className={styles.userEmail}>{user?.email}</p>
               </div>
-              <span className={styles.memberTag}>MEMBER EMAS</span>
             </div>
 
             <div className={styles.modalActions}>
@@ -173,21 +189,12 @@ export default function Sprofile() {
               >
                 Batal &amp; Tetap di Sini
               </button>
-              <button
-                className={styles.btnConfirm}
-                onClick={handleLogout}
-                disabled={loggingOut}
-              >
+              <button className={styles.btnConfirm} onClick={handleLogout} disabled={loggingOut}>
                 {loggingOut ? "Memproses..." : "Ya, Keluar dari Akun"}
               </button>
             </div>
 
-            <p className={styles.helpLink}>
-              Mengalami kendala keamanan akun?{" "}
-              <a href="#" className={styles.link}>
-                Lapor ke Tim Bantuan
-              </a>
-            </p>
+            
           </div>
         </div>
       )}

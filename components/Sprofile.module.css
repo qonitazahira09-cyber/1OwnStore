@@ -7,6 +7,11 @@
   padding: 28px;
   font-family: "Poppins", "Inter", system-ui, sans-serif;
   color: #2b2118;
+   position: sticky;
+  top: 24px;                      /* jarak dari atas layar saat menempel */
+  align-self: flex-start;         /* wajib kalau parent-nya flex */
+  max-height: calc(100vh - 48px); /* biar tidak lebih tinggi dari layar */
+  overflow-y: auto; 
 }
 
 .profileCard {

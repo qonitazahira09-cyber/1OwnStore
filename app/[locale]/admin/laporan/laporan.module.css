@@ -1,0 +1,275 @@
+.wrapper {
+  --pc-text: #1f2328;
+  --pc-muted: #837e77;
+  --pc-border: #ece7dc;
+  --pc-cream: #f7f4ec;
+  --pc-red: #b91c2a;
+  --pc-green: #1a9d55;
+  --pc-green-bg: #e7f7ee;
+
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--pc-text);
+}
+
+.muted { font-size: 12px; color: var(--pc-muted); }
+.strong { font-weight: 700; }
+.num { text-align: right !important; }
+
+/* ---------- Hero ---------- */
+.hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding: 28px 32px;
+  margin-bottom: 22px;
+  border-radius: 20px;
+  color: #fff;
+  background: linear-gradient(110deg, #b91c2a 0%, #9c1822 100%);
+}
+
+.heroPill {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  margin-bottom: 12px;
+}
+
+.heroTitle { margin: 0 0 8px; font-size: 28px; font-weight: 800; }
+.heroText { margin: 0; max-width: 460px; font-size: 13px; opacity: 0.9; }
+
+.heroActions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+.monthPicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--pc-red);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.monthPicker button {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.exportBtn {
+  padding: 10px 18px;
+  border: none;
+  border-radius: 999px;
+  background: #1f2937;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* ---------- KPI ---------- */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.kpiCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px;
+  background: var(--pc-cream);
+  border: 1px solid var(--pc-border);
+  border-radius: 16px;
+}
+
+.kpiLabel { font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; color: var(--pc-muted); }
+.kpiValue { font-size: 26px; font-weight: 800; }
+.up { font-size: 12px; font-weight: 700; color: var(--pc-green); }
+.down { font-size: 12px; font-weight: 700; color: var(--pc-red); }
+
+/* ---------- Panels ---------- */
+.grid2 {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.panel {
+  padding: 24px;
+  background: var(--pc-cream);
+  border: 1px solid var(--pc-border);
+  border-radius: 20px;
+}
+
+.grid2 .panel { margin-bottom: 0; }
+.panelTitle { margin: 0 0 2px; font-size: 17px; font-weight: 800; }
+
+/* ---------- Tren mingguan ---------- */
+.bars {
+  display: flex;
+  justify-content: space-around;
+  gap: 12px;
+  margin: 22px 0 14px;
+}
+
+.barCol { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: 1; }
+
+.barTrack {
+  display: flex;
+  align-items: flex-end;
+  width: 48px;
+  height: 170px;
+  margin-bottom: 8px;
+  border-radius: 14px;
+  background: #e8ebf0;
+  overflow: hidden;
+}
+
+.bar, .barBest { width: 100%; border-radius: 14px; min-height: 4px; }
+.bar { background: var(--pc-red); }
+.barBest { background: linear-gradient(180deg, #f2a30f, #f2680f); }
+
+.barLabel { font-size: 12px; font-weight: 700; }
+.barRange { font-size: 10.5px; color: var(--pc-muted); }
+
+.note {
+  margin: 0;
+  padding-top: 14px;
+  font-size: 12.5px;
+  color: var(--pc-muted);
+  border-top: 1px solid var(--pc-border);
+}
+
+/* ---------- Komposisi ---------- */
+.compRow { margin-top: 16px; }
+.compHead { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 700; margin-bottom: 6px; }
+.compTrack { height: 8px; border-radius: 999px; background: #e8ebf0; overflow: hidden; }
+.compFill { height: 100%; border-radius: 999px; }
+
+.bestSeller {
+  margin-top: 22px;
+  padding: 14px 16px;
+  border: 1px solid #f3cfd2;
+  border-radius: 14px;
+  background: #fdf0f1;
+  font-size: 13px;
+}
+
+.bestSeller small { display: block; margin-bottom: 4px; font-size: 10.5px; font-weight: 800; color: var(--pc-red); letter-spacing: 0.05em; }
+
+/* ---------- Riwayat ---------- */
+.historyHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.search {
+  min-width: 240px;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-family: inherit;
+  background: #fff;
+  border: 1px solid var(--pc-border);
+  border-radius: 10px;
+  outline: none;
+}
+
+.search:focus { border-color: var(--pc-red); }
+
+.tableWrap { overflow-x: auto; }
+.table { width: 100%; min-width: 720px; border-collapse: collapse; }
+
+.table thead th {
+  text-align: left;
+  padding: 12px 14px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--pc-muted);
+  border-bottom: 1px solid var(--pc-border);
+}
+
+.table tbody td { padding: 14px; font-size: 13px; border-bottom: 1px solid var(--pc-border); }
+.table tbody tr:last-child td { border-bottom: none; }
+
+.orderNo { font-weight: 700; color: var(--pc-red); }
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: #fbe4d8;
+  color: #c65c2c;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--pc-green-bg);
+  color: var(--pc-green);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.empty { text-align: center; padding: 32px 14px !important; color: var(--pc-muted); }
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.pagination { display: flex; gap: 6px; }
+
+.pagination button {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  background: #fff;
+  border: 1px solid var(--pc-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.pagination button:disabled { opacity: 0.4; cursor: not-allowed; }
+.pagination .pageActive { background: var(--pc-red); border-color: var(--pc-red); color: #fff; }
+
+@media (max-width: 960px) {
+  .grid2 { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 700px) {
+  .kpis { grid-template-columns: 1fr; }
+}

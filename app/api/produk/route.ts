@@ -2,13 +2,15 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { bodyToRow, rowToProduct } from "@/lib/produk";
+import { isAdmin } from "@/lib/admin";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const { data, error } = await supabase
+    const { data, error } = await supabase
     .from("produk")
     .select("*")
+    .eq("tipe", "satuan")
     .order("created_at", { ascending: false });
 
   if (error) return NextResponse.json({ message: error.message }, { status: 500 });
@@ -16,7 +18,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  // TODO: cek session admin di sini (next-auth) sebelum lanjut
+  if (!(await isAdmin())) {
+    return NextResponse.json({ message: "Tidak diizinkan" }, { status: 403 });
+  }
   const body = await req.json();
   const row = bodyToRow(body);
 

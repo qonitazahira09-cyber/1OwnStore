@@ -61,6 +61,7 @@ body {
   
 }
 .main-nav a {
+  position: relative;
   font-family: var(--font-body);
   font-weight: 600;
   font-size: 14.5px;
@@ -68,8 +69,21 @@ body {
   text-decoration: none;
   white-space: nowrap;
 }
-.main-nav a:hover { color: var(--orange); }
-
+.main-nav a:hover,
+.main-nav a.active {
+  color: var(--orange);
+}
+.main-nav a.active::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 22px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: translateX(-50%);
+}
 .header-actions {
   display: flex;
   align-items: center;
@@ -298,6 +312,24 @@ body {
 .btn-orange:hover {
   background-color:#f59e0b; /* Warna oranye yang sedikit lebih gelap saat di-hover */
   transform: translateY(-2px); /* Opsional: membuat tombol sedikit terangkat */
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+}
+
+.logo-img {
+  height: 48px;   /* samakan dengan tinggi tulisan lama, naikkan kalau mau lebih besar */
+  width: auto;
+  display: block;
+}
+
+.logo-img {
+  height: 85px;
+  width: auto;
+  margin: -30px 0;   /* sesuaikan sampai pas */
+  display: block;
 }
 /* ===== Responsive ===== */
 @media (max-width: 760px) {

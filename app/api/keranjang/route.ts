@@ -13,8 +13,6 @@ const unauthorized = () =>
 const bad = (message: string, status = 400) =>
   NextResponse.json({ message }, { status });
 
-// Harga satuan: harga ukuran kalau ada (>0), kalau tidak harga dasar produk.
-// Aturannya SAMA dengan yang dipakai di ProdukDetail.tsx.
 function unitPrice(p: { price: number; sizes: SizeRow[] | null }, ukuran: string) {
   const s = (p.sizes ?? []).find((x) => x.label === ukuran);
   return s && s.price > 0 ? s.price : p.price;
@@ -28,7 +26,7 @@ export async function GET() {
   const { data, error } = await supabase
     .from("keranjang")
     .select(
-      "id, varian, ukuran, jumlah, produk:produk_id (id, name, price, sizes, thumbnail, images, category, unit)"
+    "id, varian, ukuran, jumlah, produk:produk_id (id, name, price, sizes, thumbnail, images, category, unit, stock)"    
     )
     .eq("email_user", email)
     .order("created_at", { ascending: true });
@@ -54,6 +52,7 @@ export async function GET() {
         jumlah: row.jumlah,
         harga,
         subtotal: harga * row.jumlah,
+        stok: p.stock ?? 0,
       };
     });
 
@@ -85,13 +84,13 @@ export async function POST(req: Request) {
       ? Number(body.jumlah)
       : 1;
 
-  // Validasi ke database: produk harus ada, varian & ukuran harus milik produk itu
   const { data: p } = await supabase
-    .from("produk")
-    .select("id, variants, sizes")
-    .eq("id", produkId)
-    .maybeSingle();
-  if (!p) return bad("Produk tidak ditemukan", 404);
+  .from("produk")
+  .select("id, variants, sizes, stock, aktif")
+  .eq("id", produkId)
+  .maybeSingle();
+if (!p) return bad("Produk tidak ditemukan", 404);
+if (p.aktif === false) return bad("Produk sedang tidak dijual", 409);
 
   const variants: VariantRow[] = p.variants ?? [];
   const sizes: SizeRow[] = p.sizes ?? [];
@@ -103,6 +102,21 @@ export async function POST(req: Request) {
   if (sizes.length && !sizes.some((s) => s.label === ukuran))
     return bad("Ukuran tidak valid");
 
+  // Cek stok: jumlah di keranjang (semua varian/ukuran produk ini) + yang ditambah
+  const { data: barisProduk } = await supabase
+    .from("keranjang")
+    .select("jumlah")
+    .eq("email_user", email)
+    .eq("produk_id", produkId);
+  const sudah = (barisProduk ?? []).reduce((n, r: any) => n + r.jumlah, 0);
+
+  if (p.stock <= 0) return bad("Stok produk habis", 409);
+  if (sudah + tambah > p.stock)
+    return bad(
+      `Stok tersisa ${p.stock}${sudah ? ` (${sudah} sudah ada di keranjangmu)` : ""}`,
+      409
+    );
+
   // Sudah ada di keranjang? Kalau ya, tambah jumlahnya.
   const { data: existing } = await supabase
     .from("keranjang")
@@ -113,26 +127,33 @@ export async function POST(req: Request) {
     .eq("ukuran", ukuran)
     .maybeSingle();
 
-  if (existing) {
+    if (existing) {
     const { error } = await supabase
       .from("keranjang")
       .update({ jumlah: Math.min(MAX_QTY, existing.jumlah + tambah) })
       .eq("id", existing.id)
       .eq("email_user", email);
     if (error) return bad("Gagal memperbarui keranjang", 500);
-  } else {
-    const { error } = await supabase.from("keranjang").insert({
+    return NextResponse.json({ ok: true, id: existing.id });
+  }
+
+  const { data: baru, error } = await supabase
+    .from("keranjang")
+    .insert({
       email_user: email,
       produk_id: produkId,
       varian,
       ukuran,
       jumlah: Math.min(MAX_QTY, tambah),
-    });
-    if (error) return bad("Gagal menambah ke keranjang", 500);
-  }
+    })
+    .select("id")
+    .single();
+  if (error || !baru) return bad("Gagal menambah ke keranjang", 500);
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, id: baru.id });
 }
+
+  
 
 /* ============ PATCH: ubah jumlah ============ */
 export async function PATCH(req: Request) {
@@ -151,6 +172,32 @@ export async function PATCH(req: Request) {
   if (!Number.isInteger(id)) return bad("id tidak valid");
   if (!Number.isInteger(jumlah) || jumlah < 1 || jumlah > MAX_QTY)
     return bad(`Jumlah harus 1 sampai ${MAX_QTY}`);
+
+  // Hanya cek stok saat jumlah DINAIKKAN; menurunkan selalu boleh
+  const { data: row } = await supabase
+    .from("keranjang")
+    .select("produk_id, jumlah")
+    .eq("id", id)
+    .eq("email_user", email)
+    .maybeSingle();
+  if (!row) return bad("Item tidak ditemukan", 404);
+
+  if (jumlah > row.jumlah) {
+    const { data: pr } = await supabase
+      .from("produk")
+      .select("stock")
+      .eq("id", row.produk_id)
+      .maybeSingle();
+    const { data: lain } = await supabase
+      .from("keranjang")
+      .select("jumlah")
+      .eq("email_user", email)
+      .eq("produk_id", row.produk_id)
+      .neq("id", id);
+    const sumLain = (lain ?? []).reduce((n, r: any) => n + r.jumlah, 0);
+    if (pr && jumlah + sumLain > pr.stock)
+      return bad(`Stok tersisa ${pr.stock}`, 409);
+  }
 
   const { data, error } = await supabase
     .from("keranjang")

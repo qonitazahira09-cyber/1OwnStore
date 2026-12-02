@@ -89,7 +89,11 @@ export async function terapkanStatus(mt: MidtransStatus) {
     if (errUpdate) throw errUpdate;
   }
 
-  if (baru === "dibayar") await bersihkanKeranjang(pesanan.id, pesanan.email_user);
+  if (baru === "dibayar") {
+  const { error: errStok } = await supabase.rpc("kurangi_stok", { p_pesanan_id: pesanan.id });
+  if (errStok) throw errStok; // webhook akan dicoba ulang; fungsinya aman diulang
+  await bersihkanKeranjang(pesanan.id, pesanan.email_user);
+}
 
   return { ok: true as const, status: baru };
 }

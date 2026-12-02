@@ -28,6 +28,18 @@ const fmtInput = (s: string) => {
   return d ? Number(d).toLocaleString("id-ID") : "";
 };
 
+function getErrorMessage(err: unknown, fallback: string) {
+  if (err instanceof Error && err.message) return err.message;
+  return fallback;
+}
+
+function escapeCsvCell(val: unknown) {
+  const str = String(val ?? "");
+  return `"${str.replace(/"/g, '""')}"`;
+}
+
+const CATEGORY_OPTIONS = ["Keripik", "Minuman", "Bumbu Pecel"];
+
 /* ------------------------------------------------------------------ */
 /*  Icons                                                             */
 /* ------------------------------------------------------------------ */
@@ -120,6 +132,8 @@ interface FormState {
   priceOld: string;
   discount: string;
   badgeTagline: string;
+  berat: string;
+  isBestSeller: boolean;
 }
 
 const emptyForm = (): FormState => ({
@@ -139,17 +153,15 @@ const emptyForm = (): FormState => ({
   priceOld: "",
   discount: "",
   badgeTagline: "",
+  berat: "250",
+  isBestSeller: false,
 });
 
 /* ------------------------------------------------------------------ */
 /*  Komponen Utama                                                    */
 /* ------------------------------------------------------------------ */
 
-interface KelolaProps {
-  onEksporCsv?: () => void;
-}
-
-export default function Kelola({ onEksporCsv }: KelolaProps) {
+export default function Kelola() {
   const [productList, setProductList] = useState<Product[]>([]);
   const [loadingData, setLoadingData] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -197,6 +209,46 @@ export default function Kelola({ onEksporCsv }: KelolaProps) {
     [productList]
   );
 
+  /* ---------- ekspor CSV ---------- */
+  function handleEksporCsv() {
+    if (filtered.length === 0) return;
+
+    const headers = [
+      "ID",
+      "Nama Produk",
+      "SKU",
+      "Kategori",
+      "Harga Jual",
+      "Stok Fisik",
+      "Satuan",
+      "Status",
+    ];
+
+    const rows = filtered.map((p) => [
+      escapeCsvCell(p.id),
+      escapeCsvCell(p.name),
+      escapeCsvCell(p.sku),
+      escapeCsvCell(p.category),
+      escapeCsvCell(p.price),
+      escapeCsvCell(p.stock),
+      escapeCsvCell(p.unit),
+      escapeCsvCell(p.status),
+    ]);
+
+    const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+
+    const today = new Date().toISOString().slice(0, 10);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `data-produk-${today}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
   /* ---------- buka modal ---------- */
   function handleBukaTambah() {
     setEditingProduct(null);
@@ -225,6 +277,8 @@ export default function Kelola({ onEksporCsv }: KelolaProps) {
       priceOld: p.priceOld ? String(p.priceOld) : "",
       discount: p.discount || "",
       badgeTagline: p.badgeTagline || "",
+      berat: String(p.berat ?? 250),
+      isBestSeller: p.isBestSeller === true,
     });
     setShowModal(true);
   }
@@ -239,48 +293,73 @@ export default function Kelola({ onEksporCsv }: KelolaProps) {
         throw new Error(d.message || "Gagal menghapus produk dari server");
       }
       setProductList((prev) => prev.filter((p) => String(p.id) !== String(id)));
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Gagal menghapus produk:", err);
-      alert(err.message || "Terjadi kesalahan saat menghapus produk.");
+      alert(getErrorMessage(err, "Terjadi kesalahan saat menghapus produk."));
+    }
+  }
+
+  /* ---------- aktif / nonaktif ---------- */
+  async function handleToggleAktif(p: Product) {
+    const next = p.aktif === false; // kalau sekarang off, jadi on
+    const set = (val: boolean) =>
+      setProductList((prev) =>
+        prev.map((x) => (String(x.id) === String(p.id) ? { ...x, aktif: val } : x))
+      );
+
+    set(next); // langsung berubah di layar
+    try {
+      const res = await fetch(`/api/produk/${p.id}/aktif`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ aktif: next }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.message || "Gagal mengubah status produk");
+      }
+    } catch (err: unknown) {
+      set(!next); // gagal, kembalikan
+      alert(getErrorMessage(err, "Gagal mengubah status produk."));
     }
   }
 
   /* ---------- handler field dinamis ---------- */
   async function handleUploadFiles(e: React.ChangeEvent<HTMLInputElement>) {
-  const files = Array.from(e.target.files ?? []);
-  e.target.value = "";
-  if (!files.length) return;
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (!files.length) return;
 
-  setUploading(true);
-  try {
-    const fd = new FormData();
-    files.forEach((f) => fd.append("files", f));
-    const res = await fetch("/api/upload", { method: "POST", body: fd });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.message || "Gagal upload foto");
-    setForm((f) => ({ ...f, images: [...f.images, ...data.urls] }));
-  } catch (err: any) {
-    alert(err.message || "Gagal upload foto");
-  } finally {
-    setUploading(false);
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      files.forEach((f) => fd.append("files", f));
+      const res = await fetch("/api/upload", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Gagal upload foto");
+      setForm((f) => ({ ...f, images: [...f.images, ...(data.urls ?? [])] }));
+    } catch (err: unknown) {
+      alert(getErrorMessage(err, "Gagal upload foto"));
+    } finally {
+      setUploading(false);
+    }
   }
-}
 
-const handleRemoveImage = (i: number) =>
-  setForm((f) => ({ ...f, images: f.images.filter((_, idx) => idx !== i) }));
+  const handleRemoveImage = (i: number) =>
+    setForm((f) => ({ ...f, images: f.images.filter((_, idx) => idx !== i) }));
 
-const handleSetMain = (i: number) =>
-  setForm((f) => {
-    const imgs = [...f.images];
-    const [main] = imgs.splice(i, 1);
-    return { ...f, images: [main, ...imgs] };
-  });
+  const handleSetMain = (i: number) =>
+    setForm((f) => {
+      const imgs = [...f.images];
+      const [main] = imgs.splice(i, 1);
+      return { ...f, images: [main, ...imgs] };
+    });
 
   const handleAddVariant = () =>
-    setForm({ ...form, variants: [...form.variants, { name: "", icon: "🍏" }] });
-  const handleVariantChange = (i: number, key: "name" | "icon", value: string) => {
+    setForm({ ...form, variants: [...form.variants, { name: "", icon: "" }] });
+  const handleVariantChange = (i: number, value: string) => {
     const updated = [...form.variants];
-    updated[i] = { ...updated[i], [key]: value };
+    updated[i] = { ...updated[i], name: value };
     setForm({ ...form, variants: updated });
   };
   const handleRemoveVariant = (i: number) =>
@@ -318,11 +397,13 @@ const handleSetMain = (i: number) =>
       category: form.category,
       price: Number(form.price),
       stock: Number(form.stock),
+      berat: Number(form.berat),
       unit: form.unit,
       status: form.status,
       images: form.images,
       description: form.description,
-      variants: form.variants,
+      // ikon dikosongkan supaya emoji lama di database ikut terhapus
+      variants: form.variants.map((v) => ({ name: v.name, icon: "" })),
       sizes: form.sizes,
       accordions: form.accordions
         .filter((a) => a.title.trim() && a.content.trim())
@@ -334,6 +415,7 @@ const handleSetMain = (i: number) =>
       priceOld: form.priceOld ? Number(form.priceOld) : null,
       discount: form.discount || null,
       badgeTagline: form.badgeTagline || null,
+      isBestSeller: form.isBestSeller,
     };
 
     setSaving(true);
@@ -353,9 +435,9 @@ const handleSetMain = (i: number) =>
           : [data, ...prev]
       );
       setShowModal(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Error submit form:", err);
-      alert(err.message || "Gagal menyimpan data.");
+      alert(getErrorMessage(err, "Gagal menyimpan data."));
     } finally {
       setSaving(false);
     }
@@ -375,7 +457,12 @@ const handleSetMain = (i: number) =>
         </div>
 
         <div className={styles.actions}>
-          <button type="button" className={cx(styles.btn, styles.btnGhost)} onClick={onEksporCsv}>
+          <button
+            type="button"
+            className={cx(styles.btn, styles.btnGhost)}
+            onClick={handleEksporCsv}
+            disabled={filtered.length === 0}
+          >
             <IconDownload /> Ekspor CSV
           </button>
           <button type="button" className={cx(styles.btn, styles.btnPrimary)} onClick={handleBukaTambah}>
@@ -431,7 +518,7 @@ const handleSetMain = (i: number) =>
           </thead>
           <tbody>
             {filtered.map((p) => (
-              <tr key={p.id}>
+              <tr key={p.id} className={p.aktif === false ? styles.rowOff : undefined}>
                 <td>
                   <div className={styles.thumb}>
                     {p.thumbnail ? (
@@ -442,7 +529,25 @@ const handleSetMain = (i: number) =>
                   </div>
                 </td>
                 <td>
-                  <div className={styles.prodName}>{p.name}</div>
+                  <div className={styles.prodName}>
+                    {p.name}
+                    {p.isBestSeller && (
+                      <span
+                        style={{
+                          marginLeft: 8,
+                          background: "#A32126",
+                          color: "#fff",
+                          fontSize: 10,
+                          fontWeight: 700,
+                          padding: "2px 8px",
+                          borderRadius: 10,
+                          verticalAlign: "middle",
+                        }}
+                      >
+                        BEST SELLER
+                      </span>
+                    )}
+                  </div>
                   <div className={styles.prodSku}>SKU: {p.sku}</div>
                 </td>
                 <td><span className={styles.category}>{p.category}</span></td>
@@ -461,6 +566,15 @@ const handleSetMain = (i: number) =>
                 </td>
                 <td>
                   <div className={styles.rowActions}>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={p.aktif !== false}
+                      aria-label={p.aktif !== false ? "Nonaktifkan produk" : "Aktifkan produk"}
+                      title={p.aktif !== false ? "Aktif (tampil di katalog)" : "Nonaktif (disembunyikan)"}
+                      className={p.aktif !== false ? cx(styles.switch, styles.switchOn) : styles.switch}
+                      onClick={() => handleToggleAktif(p)}
+                    />
                     <button type="button" className={styles.rowBtn} aria-label="Edit Produk" onClick={() => handleBukaEdit(p)}>
                       <IconEdit />
                     </button>
@@ -507,20 +621,22 @@ const handleSetMain = (i: number) =>
             </div>
 
             <form onSubmit={handleSubmitForm}>
-              {/* ===== Info dasar ===== */}
+              {/* Baris 1: Nama | Harga */}
               <div className={styles.formRow}>
                 <div className={styles.formGroup}>
-  <label className={styles.formLabel}>Nama Produk</label>
-  <input className={styles.formInput} value={form.name}
-    onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-</div>
-                <div className={styles.formGroup} style={{ flex: 3 }}>
                   <label className={styles.formLabel}>Nama Produk</label>
                   <input className={styles.formInput} value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })} required />
                 </div>
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>Harga (Rp)</label>
+                  <input className={styles.formInput} type="text" inputMode="numeric" placeholder="40.000"
+                    value={fmtInput(form.price)}
+                    onChange={(e) => setForm({ ...form, price: digits(e.target.value) })} required />
+                </div>
               </div>
 
+              {/* Baris 2: SKU | Stok */}
               <div className={styles.formRow}>
                 <div className={styles.formGroup}>
                   <label className={styles.formLabel}>SKU</label>
@@ -528,23 +644,31 @@ const handleSetMain = (i: number) =>
                     onChange={(e) => setForm({ ...form, sku: e.target.value })} required />
                 </div>
                 <div className={styles.formGroup}>
-                  <label className={styles.formLabel}>Kategori</label>
-                  <input className={styles.formInput} value={form.category}
-                    onChange={(e) => setForm({ ...form, category: e.target.value })} required />
-                </div>
-              </div>
-
-              <div className={styles.formRow}>
-                <div className={styles.formGroup}>
-                  <label className={styles.formLabel}>Harga (Rp)</label>
-                  <input className={styles.formInput} type="text" inputMode="numeric" placeholder="40.000"
-  value={fmtInput(form.price)}
-  onChange={(e) => setForm({ ...form, price: digits(e.target.value) })} required />
-                </div>
-                <div className={styles.formGroup}>
                   <label className={styles.formLabel}>Stok Fisik</label>
                   <input className={styles.formInput} type="number" min={0} value={form.stock}
                     onChange={(e) => setForm({ ...form, stock: e.target.value })} required />
+                </div>
+              </div>
+
+              {/* Baris 3: Kategori | Berat */}
+              <div className={styles.formRow}>
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>Kategori</label>
+                  <select className={styles.formInput} value={form.category}
+                    onChange={(e) => setForm({ ...form, category: e.target.value })} required>
+                    {form.category && !CATEGORY_OPTIONS.includes(form.category) && (
+                      <option value={form.category}>{form.category}</option>
+                    )}
+                    {CATEGORY_OPTIONS.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>Berat per satuan (gram)</label>
+                  <input className={styles.formInput} type="number" min={1} value={form.berat}
+                    onChange={(e) => setForm({ ...form, berat: e.target.value })} required />
+                  <small style={{ opacity: 0.7 }}>Termasuk kemasan, untuk hitung ongkir.</small>
                 </div>
               </div>
 
@@ -569,8 +693,8 @@ const handleSetMain = (i: number) =>
                 <div className={styles.formGroup}>
                   <label className={styles.formLabel}>Harga Coret (opsional)</label>
                   <input className={styles.formInput} type="text" inputMode="numeric" placeholder="42.000"
-  value={fmtInput(form.priceOld)}
-  onChange={(e) => setForm({ ...form, priceOld: digits(e.target.value) })} />
+                    value={fmtInput(form.priceOld)}
+                    onChange={(e) => setForm({ ...form, priceOld: digits(e.target.value) })} />
                 </div>
                 <div className={styles.formGroup}>
                   <label className={styles.formLabel}>Label Diskon (opsional)</label>
@@ -579,40 +703,52 @@ const handleSetMain = (i: number) =>
                 </div>
               </div>
 
-              {/* ===== Halaman detail ===== */}
               <div className={styles.formGroup}>
-  <label className={styles.formLabel}>Foto Produk (foto pertama jadi foto utama)</label>
+                <label className={styles.formLabel}>Foto Produk (foto pertama jadi foto utama)</label>
 
-  <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 10 }}>
-    {form.images.map((url, i) => (
-      <div key={url + i} style={{ width: 96 }}>
-        <div style={{ position: "relative" }}>
-          <img src={url} alt={`Foto ${i + 1}`}
-            style={{ width: 96, height: 96, objectFit: "cover", borderRadius: 10, border: "1px solid #e5e7eb" }} />
-          {i === 0 && (
-            <span style={{ position: "absolute", top: 4, left: 4, background: "#F0801C", color: "#fff",
-              fontSize: 10, fontWeight: 700, padding: "2px 6px", borderRadius: 6 }}>Utama</span>
-          )}
-        </div>
-        <div style={{ display: "flex", gap: 4, marginTop: 4 }}>
-          {i !== 0 && (
-            <button type="button" onClick={() => handleSetMain(i)}
-              style={{ flex: 1, fontSize: 11, cursor: "pointer" }}>Utama</button>
-          )}
-          <button type="button" onClick={() => handleRemoveImage(i)}
-            style={{ flex: 1, fontSize: 11, cursor: "pointer", color: "#b91c1c" }}>Hapus</button>
-        </div>
-      </div>
-    ))}
-  </div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 10 }}>
+                  {form.images.map((url, i) => (
+                    <div key={url + i} style={{ width: 96 }}>
+                      <div style={{ position: "relative" }}>
+                        <img src={url} alt={`Foto ${i + 1}`}
+                          style={{ width: 96, height: 96, objectFit: "cover", borderRadius: 10, border: "1px solid #e5e7eb" }} />
+                        {i === 0 && (
+                          <span style={{ position: "absolute", top: 4, left: 4, background: "#F0801C", color: "#fff",
+                            fontSize: 10, fontWeight: 700, padding: "2px 6px", borderRadius: 6 }}>Utama</span>
+                        )}
+                      </div>
+                      <div style={{ display: "flex", gap: 4, marginTop: 4 }}>
+                        {i !== 0 && (
+                          <button type="button" onClick={() => handleSetMain(i)}
+                            style={{ flex: 1, fontSize: 11, cursor: "pointer" }}>Utama</button>
+                        )}
+                        <button type="button" onClick={() => handleRemoveImage(i)}
+                          style={{ flex: 1, fontSize: 11, cursor: "pointer", color: "#b91c1c" }}>Hapus</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
 
-  <label className={cx(styles.btn, styles.btnGhost)} style={{ cursor: uploading ? "wait" : "pointer" }}>
-    <IconPlus /> {uploading ? "Mengunggah..." : "Upload Foto"}
-    <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden
-      disabled={uploading} onChange={handleUploadFiles} />
-  </label>
-  <small style={{ display: "block", marginTop: 6, opacity: 0.7 }}>JPG / PNG / WebP, maks. 5 MB per foto.</small>
-</div>
+                <label className={cx(styles.btn, styles.btnGhost)} style={{ cursor: uploading ? "wait" : "pointer" }}>
+                  <IconPlus /> {uploading ? "Mengunggah..." : "Upload Foto"}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden
+                    disabled={uploading} onChange={handleUploadFiles} />
+                </label>
+                <small style={{ display: "block", marginTop: 6, opacity: 0.7 }}>JPG / PNG / WebP, maks. 5 MB per foto.</small>
+              </div>
+
+              <div className={styles.formGroup}>
+                <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={form.isBestSeller}
+                    onChange={(e) => setForm({ ...form, isBestSeller: e.target.checked })}
+                  />
+                  <span className={styles.formLabel} style={{ margin: 0 }}>
+                    Tandai sebagai Best Seller (tampil di beranda)
+                  </span>
+                </label>
+              </div>
 
               <div className={styles.formGroup}>
                 <label className={styles.formLabel}>Badge Tagline (opsional)</label>
@@ -633,10 +769,8 @@ const handleSetMain = (i: number) =>
                 <label className={styles.formLabel}>Varian Rasa</label>
                 {form.variants.map((v, i) => (
                   <div key={i} className={styles.formRow} style={{ marginBottom: 8 }}>
-                    <input className={styles.formInput} style={{ flex: 0.5 }} placeholder="🍏" value={v.icon}
-                      onChange={(e) => handleVariantChange(i, "icon", e.target.value)} />
                     <input className={styles.formInput} style={{ flex: 2 }} placeholder="Nama varian (misal: Original)"
-                      value={v.name} onChange={(e) => handleVariantChange(i, "name", e.target.value)} />
+                      value={v.name} onChange={(e) => handleVariantChange(i, e.target.value)} />
                     <button type="button" className={cx(styles.btn, styles.btnGhost)} onClick={() => handleRemoveVariant(i)}>Hapus</button>
                   </div>
                 ))}
@@ -652,8 +786,8 @@ const handleSetMain = (i: number) =>
                     <input className={styles.formInput} placeholder="misal: 100g" value={s.label}
                       onChange={(e) => handleSizeChange(i, "label", e.target.value)} />
                     <input className={styles.formInput} type="text" inputMode="numeric" placeholder="Harga (Rp)"
-  value={s.price ? s.price.toLocaleString("id-ID") : ""}
-  onChange={(e) => handleSizeChange(i, "price", digits(e.target.value))} />
+                      value={s.price ? s.price.toLocaleString("id-ID") : ""}
+                      onChange={(e) => handleSizeChange(i, "price", digits(e.target.value))} />
                     <button type="button" className={cx(styles.btn, styles.btnGhost)} onClick={() => handleRemoveSize(i)}>Hapus</button>
                   </div>
                 ))}
@@ -662,7 +796,6 @@ const handleSetMain = (i: number) =>
                 </button>
               </div>
 
-              {/* ===== Detail Informasi (accordion) ===== */}
               <div className={styles.formGroup}>
                 <label className={styles.formLabel}>
                   Detail Informasi Produk (tampil sebagai accordion di halaman detail)
@@ -681,7 +814,7 @@ const handleSetMain = (i: number) =>
                       placeholder="Isi penjelasan..." value={a.content}
                       onChange={(e) => handleAccordionChange(i, "content", e.target.value)} />
                     <input className={styles.formInput}
-                      placeholder="Tag (pisahkan dengan koma): 🍏 100% Apel Segar, ✨ Renyah Tahan Lama"
+                      placeholder="Tag (pisahkan dengan koma): 100% Apel Segar, Renyah Tahan Lama"
                       value={a.tags} onChange={(e) => handleAccordionChange(i, "tags", e.target.value)} />
                   </div>
                 ))}

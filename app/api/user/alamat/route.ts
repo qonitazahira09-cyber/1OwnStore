@@ -20,7 +20,7 @@ export async function GET() {
 
   const { data, error } = await supabase
     .from("alamat")
-    .select("id, label, nama_penerima, alamat_lengkap, utama")
+    .select("id, label, nama_penerima, telepon, alamat_lengkap, tujuan_id, tujuan_label, utama")
     .eq("email_user", email)
     .order("created_at", { ascending: true });
 
@@ -34,7 +34,10 @@ export async function GET() {
     id: a.id,
     label: a.label,
     receiver: a.nama_penerima,
+    phone: a.telepon ?? "",
     fullAddress: a.alamat_lengkap,
+    tujuanId: a.tujuan_id ?? null,
+    tujuanLabel: a.tujuan_label ?? "",
     isPrimary: a.utama,
   }));
 
@@ -48,8 +51,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ message: "Belum masuk" }, { status: 401 });
   }
 
-  const { label, receiver, fullAddress } = await req.json();
-  if (!label || !receiver || !fullAddress) {
+  const { label, receiver, phone, fullAddress, tujuanId, tujuanLabel } = await req.json();
+  if (!label || !receiver || !phone || !fullAddress || !tujuanId) {
     return NextResponse.json({ message: "Semua kolom wajib diisi" }, { status: 400 });
   }
 
@@ -63,7 +66,10 @@ export async function POST(req: Request) {
     email_user: email,
     label,
     nama_penerima: receiver,
+    telepon: phone,
     alamat_lengkap: fullAddress,
+    tujuan_id: Number(tujuanId),
+    tujuan_label: tujuanLabel ?? "",
     utama: (count ?? 0) === 0,
   });
 

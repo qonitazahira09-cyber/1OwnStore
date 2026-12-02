@@ -21,8 +21,10 @@
   display: flex;
   gap: 0;
   width: 100%;
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
   padding: 28px;
+  overflow: hidden; /* halaman utama tidak ikut scroll */
   background: var(--shell-bg);
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: var(--shell-text);
@@ -38,54 +40,35 @@
 
 .sidebar {
   width: 268px;
+  height: 100%;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
+  overflow-y: auto; /* kalau menu panjang, scroll di dalam sidebar */
   background: linear-gradient(175deg, var(--shell-red) 0%, var(--shell-red-dark) 100%);
   border-radius: var(--shell-radius-lg);
   padding: 22px 18px;
   margin-right: 20px;
   box-shadow: 0 18px 40px -18px rgba(124, 20, 24, 0.55);
+  scrollbar-width: none;
+}
+
+.sidebar::-webkit-scrollbar {
+  display: none;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 8px 24px 8px;
-}
-
-.brandMark {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  background: #ffffff;
-  color: var(--shell-red);
-  font-weight: 800;
-  font-size: 16px;
-  display: flex;
-  align-items: center;
   justify-content: center;
-  flex-shrink: 0;
+  padding: 5px;
 }
 
-.brandText {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.25;
-}
-
-.brandName {
-  color: #ffffff;
-  font-weight: 700;
-  font-size: 15px;
-}
-
-.brandTag {
-  color: rgba(255, 255, 255, 0.65);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  font-weight: 600;
+.brandLogo {
+  width: 150px;      /* sebelumnya sekitar 90-100px, naikkan sesukamu */
+  height: auto;
+  max-width: 100%;
+  object-fit: contain;
 }
 
 .nav {
@@ -103,6 +86,7 @@
   border: none;
   background: transparent;
   color: rgba(255, 255, 255, 0.82);
+  font-family: inherit;
   font-size: 14px;
   font-weight: 500;
   padding: 11px 14px;
@@ -125,49 +109,55 @@
 
 .navItemActive:hover {
   background: #ffffff;
+  color: var(--shell-red);
 }
 
 .logout {
-  margin-top: auto;
+  margin-top: auto; /* selalu di dasar sidebar */
   display: flex;
   align-items: center;
   gap: 12px;
   border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
   background: transparent;
   color: rgba(255, 255, 255, 0.75);
+  font-family: inherit;
   font-size: 14px;
   font-weight: 500;
-  padding: 11px 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 18px 14px 11px;
   cursor: pointer;
-  padding-top: 18px;
 }
 
 .logout:hover {
   color: #ffffff;
 }
 
-/* ---------------- Main area (navbar wrapper) ---------------- */
+/* ---------------- Main area (kartu putih) ---------------- */
 
 .main {
   flex: 1;
   min-width: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
+  overflow: hidden; /* sudut kartu tetap membulat */
   background: var(--shell-card);
   border-radius: var(--shell-radius-lg);
   box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.18);
-  overflow: hidden;
 }
 
 /* ---------------- Navbar ---------------- */
 
 .navbar {
+  flex-shrink: 0; /* header tidak ikut bergerak */
+  position: relative;
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
   padding: 20px 28px;
+  background: #ffffff;
   border-bottom: 1px solid var(--shell-border);
 }
 
@@ -177,10 +167,10 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  padding: 10px 14px;
   background: #f6f3ec;
   border: 1px solid var(--shell-border);
   border-radius: var(--shell-radius-sm);
-  padding: 10px 14px;
   color: var(--shell-muted);
 }
 
@@ -189,6 +179,7 @@
   border: none;
   outline: none;
   background: transparent;
+  font-family: inherit;
   font-size: 13.5px;
   color: var(--shell-text);
 }
@@ -198,13 +189,13 @@
 }
 
 .kbd {
+  padding: 2px 6px;
   font-size: 11px;
   font-weight: 600;
   color: var(--shell-muted);
   background: #ffffff;
   border: 1px solid var(--shell-border);
   border-radius: 6px;
-  padding: 2px 6px;
 }
 
 .navbarRight {
@@ -214,41 +205,28 @@
   flex-shrink: 0;
 }
 
-.iconBtn {
-  position: relative;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  border: 1px solid var(--shell-border);
-  background: #ffffff;
-  color: var(--shell-text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-.dot {
-  position: absolute;
-  top: 8px;
-  right: 9px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--shell-orange);
-  border: 1.5px solid #ffffff;
-}
-
 .divider {
   width: 1px;
   height: 28px;
   background: var(--shell-border);
 }
 
+/* tombol user di header (menuju halaman profil) */
 .user {
   display: flex;
   align-items: center;
   gap: 10px;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+
+.user:hover .userName {
+  text-decoration: underline;
 }
 
 .userText {
@@ -272,24 +250,176 @@
 }
 
 .avatar {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  border: 2px solid var(--shell-red);
-  color: var(--shell-red);
-  font-size: 12.5px;
-  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border: 2px solid var(--shell-red);
+  border-radius: 50%;
+  color: var(--shell-red);
+  font-size: 12.5px;
+  font-weight: 700;
 }
 
-/* ---------------- Content slot ---------------- */
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* ---------------- Notifikasi ---------------- */
+
+.bellWrap {
+  position: relative;
+}
+
+.iconBtn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--shell-border);
+  border-radius: 50%;
+  background: #ffffff;
+  color: var(--shell-text);
+  cursor: pointer;
+}
+
+.iconBtn:hover {
+  background: #f7f4ec;
+}
+
+.dot {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid #ffffff;
+  border-radius: 50%;
+  background: var(--shell-orange);
+}
+
+.notifPanel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 30;
+  width: 340px;
+  max-width: calc(100vw - 48px);
+  background: #ffffff;
+  border: 1px solid var(--shell-border);
+  border-radius: 16px;
+  box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+}
+
+.notifHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  font-size: 14px;
+  border-bottom: 1px solid var(--shell-border);
+}
+
+.notifMark {
+  border: none;
+  background: transparent;
+  color: var(--shell-red);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.notifList {
+  max-height: 380px;
+  overflow-y: auto;
+}
+
+.notifItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  border: none;
+  border-bottom: 1px solid var(--shell-border);
+  background: #ffffff;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.notifItem:last-child {
+  border-bottom: none;
+}
+
+.notifItem:hover {
+  background: #f7f4ec;
+}
+
+.notifUnread {
+  background: #fff6ee;
+}
+
+.notifIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: #fbe4d8;
+}
+
+.notifIconWarn {
+  background: #fdf1de;
+}
+
+.notifText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12.5px;
+  color: #5c5850;
+}
+
+.notifText strong {
+  font-size: 13px;
+  color: var(--shell-text);
+}
+
+.notifText small {
+  font-size: 11px;
+  color: #9a958c;
+}
+
+.notifEmpty {
+  margin: 0;
+  padding: 28px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--shell-muted);
+}
+
+/* ---------------- Content slot (satu-satunya area yang scroll) ---------------- */
 
 .content {
   flex: 1;
+  min-height: 0; /* wajib agar overflow di dalam flex berfungsi */
   overflow-y: auto;
   padding: 28px;
+  scrollbar-width: thin;
 }
 
 /* ---------------- Responsive ---------------- */
@@ -297,16 +427,21 @@
 @media (max-width: 960px) {
   .shell {
     flex-direction: column;
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
     padding: 14px;
   }
 
   .sidebar {
     width: 100%;
+    height: auto;
     flex-direction: row;
     align-items: center;
     margin-right: 0;
     margin-bottom: 14px;
     overflow-x: auto;
+    overflow-y: visible;
   }
 
   .nav {
@@ -319,7 +454,24 @@
     padding-top: 11px;
   }
 
+  .main {
+    height: auto;
+    overflow: visible;
+  }
+
   .navbar {
     flex-wrap: wrap;
+    border-radius: var(--shell-radius-lg) var(--shell-radius-lg) 0 0;
   }
+
+  .content {
+    overflow-y: visible;
+  }
+}
+.notifIcon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  display: block;
 }

@@ -2,10 +2,14 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { supabase } from "@/lib/db";
+import { isAdminEmail } from "@/lib/admin";
+
 
 export async function POST(req: Request) {
   try {
-    const { email, password } = await req.json();
+    const body = await req.json();
+    const email = String(body.email || "").trim().toLowerCase();
+    const password = String(body.password || "");
 
     if (!email || !password) {
       return NextResponse.json(
@@ -14,7 +18,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // 1. Cari user berdasarkan email (Metode Supabase JS Client)
     const { data: user, error } = await supabase
       .from("users")
       .select("id, nama, email, password")
@@ -36,7 +39,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // 2. Cocokkan password yang diinput dengan hash di database
     const isValid = await bcrypt.compare(password, user.password);
     if (!isValid) {
       return NextResponse.json(
@@ -45,23 +47,30 @@ export async function POST(req: Request) {
       );
     }
 
-    // 3. Buat token JWT (isinya id & nama, TANPA password)
+    // Role ditentukan di server
+const role = isAdminEmail(user.email) ? "admin" : "user";
+
     const token = jwt.sign(
-      { id: user.id, nama: user.nama, email: user.email },
+      { id: user.id, nama: user.nama, email: user.email, role },
       process.env.JWT_SECRET as string,
       { expiresIn: "7d" }
     );
 
-    // 4. Simpan token di httpOnly cookie
     const response = NextResponse.json(
-      { message: "Berhasil masuk", nama: user.nama },
+      {
+        message: "Berhasil masuk",
+        nama: user.nama,
+        role,
+        redirectTo: role === "admin" ? "/id/admin" : "/id/profile/biodataProfile",
+      },
       { status: 200 }
     );
+
     response.cookies.set("token", token, {
-      httpOnly: true,       // tidak bisa diakses lewat JS di browser (aman dari XSS)
+      httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
-      maxAge: 60 * 60 * 24 * 7, // 7 hari
+      maxAge: 60 * 60 * 24 * 7,
       path: "/",
     });
 
